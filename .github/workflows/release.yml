@@ -1,0 +1,117 @@
+# SPDX-FileCopyrightText: The varlock-plugin-pasejo Authors
+# SPDX-License-Identifier: 0BSD
+
+# A release publishes the npm package through npm's trusted publishing, which
+# authenticates this workflow by its OIDC token and attaches a provenance
+# statement, and creates a GitHub release carrying the same tarball with a
+# SHA256SUMS signed by cosign keyless. The package is published before the
+# GitHub release exists, so a failed publish leaves no tag behind and the
+# next run tries again.
+
+name: Release
+on:
+  schedule:
+    - cron: 40 9 * * 3
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    name: Prepare Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      needed: ${{ steps.gate.outputs.needed }}
+      version: ${{ steps.version.outputs.version }}
+      previous: ${{ steps.gate.outputs.last }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: gate
+        uses: metio/ci/needs-release@4606236fd6c0f96ed935768cdac76498c02f8c4e # 2026.12.7081219
+        with:
+          paths: package.json package-lock.json tsconfig.json src
+      - id: version
+        if: steps.gate.outputs.needed == 'true'
+        uses: metio/ci/calver@4606236fd6c0f96ed935768cdac76498c02f8c4e # 2026.12.7081219
+  release:
+    name: Publish
+    needs: prepare
+    if: needs.prepare.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write # npm trusted publishing and cosign keyless sign-blob
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TARBALL: varlock-plugin-pasejo-${{ needs.prepare.outputs.version }}.tgz
+      SUMS: varlock-plugin-pasejo_${{ needs.prepare.outputs.version }}_SHA256SUMS
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: metio/ci/breto@4606236fd6c0f96ed935768cdac76498c02f8c4e # 2026.12.7081219
+        with:
+          registries: github:metio/toolchains
+          cache: "false"
+      - name: Test
+        run: breto run test
+      - name: Pack
+        run: |
+          set -euo pipefail
+          npm version --no-git-tag-version "$VERSION"
+          npm run build
+          mkdir dist-release
+          npm pack --pack-destination dist-release
+          cd dist-release
+          sha256sum -- "$TARBALL" > "$SUMS"
+      - uses: metio/ci/cosign-sign-blob@4606236fd6c0f96ed935768cdac76498c02f8c4e # 2026.12.7081219
+        with:
+          file: dist-release/varlock-plugin-pasejo_${{ needs.prepare.outputs.version }}_SHA256SUMS
+      - name: Publish to npm
+        run: npm publish "dist-release/$TARBALL" --access public
+      - id: notes
+        uses: metio/ci/release-notes@4606236fd6c0f96ed935768cdac76498c02f8c4e # 2026.12.7081219
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+          previous: ${{ needs.prepare.outputs.previous }}
+      - name: Append verification footer
+        env:
+          NOTES: ${{ steps.notes.outputs.file }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          cat >> "$NOTES" <<EOF
+
+          ## Install
+
+          \`\`\`env-spec
+          # @plugin(varlock-plugin-pasejo@${VERSION})
+          \`\`\`
+
+          ## Verify
+
+          npm shows the package's provenance on its page. The checksums of the tarball attached here are signed with cosign keyless:
+
+          \`\`\`sh
+          cosign verify-blob \\
+            --bundle ${SUMS}.bundle \\
+            --certificate-identity-regexp '^https://github.com/${REPOSITORY}/' \\
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \\
+            ${SUMS}
+          sha256sum --check ${SUMS}
+          \`\`\`
+          EOF
+      - name: Create Release
+        run: >
+          gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$NOTES"
+          "dist-release/$TARBALL" "dist-release/$SUMS" "dist-release/$SUMS.bundle"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ steps.notes.outputs.file }}

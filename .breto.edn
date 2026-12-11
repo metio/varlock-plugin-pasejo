@@ -1,7 +1,19 @@
 ;; SPDX-FileCopyrightText: The varlock-plugin-pasejo Authors
 ;; SPDX-License-Identifier: 0BSD
 
-{:packages ["@lint"]
+{:packages ["@lint" "biome" "pasejo@2026.12.11" "age"]
  :commands
- {"ci-lint" {:depends ["ci-typos" "ci-yaml" "ci-actionlint" "ci-zizmor" "ci-markdown"]
+ {"deps" {:run ["npm" "ci" "--ignore-scripts" "--no-audit" "--no-fund"]
+          :description "Install the npm dependencies package-lock.json pins"}
+  "build" {:depends ["deps"]
+           :run ["npm" "run" "build"]
+           :description "Compile src/plugin.cts to dist/plugin.cjs"}
+  "test" {:depends ["build"]
+          :run ["npm" "test"]
+          :description "Load secrets from a throwaway pasejo store through varlock and the built plugin"}
+  "ci-biome" {:run ["biome" "ci" "."]}
+  "ci-typecheck" {:depends ["deps"]
+                  :run ["npm" "run" "typecheck"]}
+  "ci-lint" {:depends ["ci-typos" "ci-yaml" "ci-actionlint" "ci-zizmor" "ci-markdown"
+                       "ci-renovate" "ci-biome" "ci-typecheck"]
              :description "Every lint and static check"}}}
