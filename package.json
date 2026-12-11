@@ -1,0 +1,45 @@
+{
+  "name": "varlock-plugin-pasejo",
+  "version": "0.0.0",
+  "description": "varlock plugin that reads secrets from pasejo stores through one pasejo secret resolve call per load",
+  "license": "0BSD",
+  "author": "The varlock-plugin-pasejo Authors",
+  "homepage": "https://github.com/metio/varlock-plugin-pasejo",
+  "bugs": "https://github.com/metio/varlock-plugin-pasejo/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/metio/varlock-plugin-pasejo.git"
+  },
+  "keywords": [
+    "varlock",
+    "varlock-plugin",
+    "pasejo",
+    "age-encryption",
+    "secrets",
+    "env"
+  ],
+  "type": "commonjs",
+  "exports": {
+    "./plugin": "./dist/plugin.cjs"
+  },
+  "files": [
+    "dist/plugin.cjs",
+    "LICENSES"
+  ],
+  "engines": {
+    "node": ">=22.3.0"
+  },
+  "peerDependencies": {
+    "varlock": "^1.26.0"
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "typecheck": "tsc --project tsconfig.json --noEmit && tsc --project test/tsconfig.json",
+    "test": "node --test --test-concurrency=1 test/*.test.mts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2",
+    "varlock": "1.26.0"
+  }
+}

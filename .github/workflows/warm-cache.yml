@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: The varlock-plugin-pasejo Authors
+# SPDX-License-Identifier: 0BSD
+
+name: Warm cache
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/.breto.edn"
+      - "**/breto.lock"
+      - .github/workflows/warm-cache.yml
+  schedule:
+    - cron: 23 3 * * *
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    name: Warm
+    uses: metio/ci/.github/workflows/warm-cache.yml@4606236fd6c0f96ed935768cdac76498c02f8c4e # 2026.12.7081219
+    with:
+      combinations: |
+        [{"runs-on": "ubuntu-latest"}]
