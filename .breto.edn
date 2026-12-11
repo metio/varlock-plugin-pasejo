@@ -1,0 +1,7 @@
+;; SPDX-FileCopyrightText: The varlock-plugin-pasejo Authors
+;; SPDX-License-Identifier: 0BSD
+
+{:packages ["@lint"]
+ :commands
+ {"ci-lint" {:depends ["ci-typos" "ci-yaml" "ci-actionlint" "ci-zizmor" "ci-markdown"]
+             :description "Every lint and static check"}}}
